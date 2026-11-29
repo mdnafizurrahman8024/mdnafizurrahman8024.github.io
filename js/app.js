@@ -12,6 +12,8 @@ let currentPubFilter = 'all';
 let currentPubSearch = '';
 let currentGalleryFilter = 'all';
 let currentSoftwareFilter = 'all';
+let currentCertTimeFilter = 'all';
+let currentCertCategoryFilter = 'all';
 let isTimelineExpanded = false;
 let isCertificatesExpanded = false;
 let isSoftwareExpanded = false;
@@ -2111,11 +2113,118 @@ function initPubSearchAndFilters() {
 }
 
 /* --------------------------------------------------------------------------
-   6. Training & Certification (3-Column Grid with 26 Certificates & Modals)
+   6. Training & Certification (Dual Timeframe + Domain Filters & Modals)
    -------------------------------------------------------------------------- */
-/* --------------------------------------------------------------------------
-   6. Training & Certification (4-Column Grid with 8 Initial Prioritized Cards)
-   -------------------------------------------------------------------------- */
+const CERT_CATEGORY_META = {
+  bioinformatics: { label: 'Bioinformatics, Data & AI', icon: 'fa-laptop-code' },
+  clinical: { label: 'One Health & Clinical', icon: 'fa-heart-pulse' },
+  research: { label: 'Research & Conferences', icon: 'fa-microscope' },
+  leadership: { label: 'Leadership & Extracurricular', icon: 'fa-people-group' }
+};
+
+function getCertCategoryMeta(cat) {
+  return CERT_CATEGORY_META[cat] || { label: 'Verified Credential', icon: 'fa-certificate' };
+}
+
+function parseCertificateDate(cert) {
+  if (!cert) return null;
+  if (cert.issueDateIso && /^\d{4}-\d{2}-\d{2}$/.test(cert.issueDateIso)) {
+    const [y, m, d] = cert.issueDateIso.split('-').map(Number);
+    return new Date(y, m - 1, d);
+  }
+  const raw = String(cert.date || '').trim();
+  const dmy = raw.match(/^(?:\d{1,2}-)?(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (dmy) return new Date(Number(dmy[3]), Number(dmy[2]) - 1, Number(dmy[1]));
+  const my = raw.match(/^(?:[A-Za-z]+\s*[–-]\s*)?([A-Za-z]{3,9})\s+(\d{4})$/);
+  if (my) {
+    const parsed = new Date(`${my[1]} 15, ${my[2]}`);
+    if (!Number.isNaN(parsed.getTime())) return parsed;
+  }
+  const yOnly = raw.match(/^(\d{4})$/);
+  if (yOnly) return new Date(Number(yOnly[1]), 0, 15);
+  return null;
+}
+
+function isCertificateRecent(cert, referenceDate) {
+  const issued = parseCertificateDate(cert);
+  if (!issued || Number.isNaN(issued.getTime())) return false;
+  const ref = referenceDate instanceof Date ? referenceDate : new Date();
+  const cutoff = new Date(ref.getFullYear(), ref.getMonth() - 3, ref.getDate());
+  return issued >= cutoff;
+}
+
+function matchesCertificateTime(cert, timeFilter, referenceDate) {
+  if (!timeFilter || timeFilter === 'all') return true;
+  const recent = isCertificateRecent(cert, referenceDate);
+  return timeFilter === 'recent' ? recent : !recent;
+}
+
+function matchesCertificateCategory(cert, catFilter) {
+  if (!catFilter || catFilter === 'all') return true;
+  return cert.category === catFilter;
+}
+
+function updateCertificateFilterCounts(masterCerts, referenceDate) {
+  const ref = referenceDate instanceof Date ? referenceDate : new Date();
+  const catScoped = masterCerts.filter(c => matchesCertificateCategory(c, currentCertCategoryFilter));
+  const timeScoped = masterCerts.filter(c => matchesCertificateTime(c, currentCertTimeFilter, ref));
+
+  const recentCount = catScoped.filter(c => isCertificateRecent(c, ref)).length;
+  const counts = {
+    'time:all': catScoped.length,
+    'time:recent': recentCount,
+    'time:earlier': catScoped.length - recentCount,
+    'cat:all': timeScoped.length,
+    'cat:bioinformatics': timeScoped.filter(c => c.category === 'bioinformatics').length,
+    'cat:clinical': timeScoped.filter(c => c.category === 'clinical').length,
+    'cat:research': timeScoped.filter(c => c.category === 'research').length,
+    'cat:leadership': timeScoped.filter(c => c.category === 'leadership').length
+  };
+
+  Object.keys(counts).forEach(key => {
+    const el = document.querySelector(`[data-cert-count="${key}"]`);
+    if (el) el.textContent = counts[key];
+  });
+}
+
+function resetCertificateFilters() {
+  currentCertTimeFilter = 'all';
+  currentCertCategoryFilter = 'all';
+  isCertificatesExpanded = false;
+  document.querySelectorAll('.training-filter-btn[data-time-filter]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-time-filter') === 'all');
+  });
+  document.querySelectorAll('.training-filter-btn[data-cat-filter]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-cat-filter') === 'all');
+  });
+  renderTrainings();
+}
+window.resetCertificateFilters = resetCertificateFilters;
+
+function initTrainingFilters() {
+  const timeBtns = document.querySelectorAll('.training-filter-btn[data-time-filter]');
+  timeBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      timeBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCertTimeFilter = btn.getAttribute('data-time-filter') || 'all';
+      isCertificatesExpanded = false;
+      renderTrainings();
+    });
+  });
+
+  const catBtns = document.querySelectorAll('.training-filter-btn[data-cat-filter]');
+  catBtns.forEach(btn => {
+    btn.addEventListener('click', () => {
+      catBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      currentCertCategoryFilter = btn.getAttribute('data-cat-filter') || 'all';
+      isCertificatesExpanded = false;
+      renderTrainings();
+    });
+  });
+}
+
 function renderDistinctionBadge(type) {
   if (!type || type.toLowerCase() === 'none') return '';
   const t = type.toLowerCase();
@@ -2135,21 +2244,41 @@ function renderTrainings(certs) {
   const container = document.getElementById('trainings-grid-container');
   if (!container) return;
 
-  const allCerts = certs || window.portfolioData?.certificates || window.portfolioData?.trainings || [];
-  const displayList = isCertificatesExpanded ? allCerts : allCerts.slice(0, 6);
+  const masterCerts = certs || window.portfolioData?.certificates || window.portfolioData?.trainings || [];
+  const now = new Date();
+  updateCertificateFilterCounts(masterCerts, now);
 
-  container.innerHTML = displayList.map((t, index) => {
-    const fullIndex = allCerts.indexOf(t) !== -1 ? allCerts.indexOf(t) : index;
-    const issuer = t.issuer || t.organization || 'Issuing Authority';
-    const desc = t.description || t.summary || '';
-    const distinctionBadgeHtml = renderDistinctionBadge(t.distinctionBadge);
+  const filteredCerts = masterCerts.filter(c =>
+    matchesCertificateTime(c, currentCertTimeFilter, now) &&
+    matchesCertificateCategory(c, currentCertCategoryFilter)
+  );
+  const displayList = isCertificatesExpanded ? filteredCerts : filteredCerts.slice(0, 6);
 
-    return `
+  if (displayList.length === 0) {
+    container.innerHTML = `
+      <div class="training-empty-state">
+        <p>No credentials match the selected timeframe and professional domain filter.</p>
+        <button type="button" class="training-reset-btn" onclick="resetCertificateFilters()">
+          Reset Filters
+        </button>
+      </div>
+    `;
+  } else {
+    container.innerHTML = displayList.map((t, index) => {
+      const fullIndex = masterCerts.indexOf(t) !== -1 ? masterCerts.indexOf(t) : index;
+      const issuer = t.issuer || t.organization || 'Issuing Authority';
+      const desc = t.description || t.summary || '';
+      const distinctionBadgeHtml = renderDistinctionBadge(t.distinctionBadge);
+      const isRecent = isCertificateRecent(t, now);
+      const catMeta = getCertCategoryMeta(t.category);
+
+      return `
       <div class="training-card">
         <div>
           <div class="training-header">
             <div class="training-badges-group" style="display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;">
               <span class="training-badge"><i class="fa-solid fa-award"></i> Certificate</span>
+              ${isRecent ? '<span class="cert-recent-badge" title="Issued within the last 3 months"><i class="fa-regular fa-clock"></i> Recent</span>' : ''}
               ${distinctionBadgeHtml}
             </div>
             <span class="training-date">${escapeHTML(t.date || '')}</span>
@@ -2157,6 +2286,9 @@ function renderTrainings(certs) {
           <h4 class="training-title" title="${escapeHTML(t.title)}">${escapeHTML(t.title)}</h4>
           <div class="training-org" title="${escapeHTML(issuer)}">
             <i class="fa-solid fa-building-columns"></i> ${escapeHTML(issuer)}
+          </div>
+          <div class="cert-domain-pill" title="${escapeHTML(t.eventType ? `${catMeta.label} • ${t.eventType}` : catMeta.label)}">
+            <i class="fa-solid ${catMeta.icon}"></i> ${escapeHTML(catMeta.label)}
           </div>
           ${t.shortHighlight ? `
             <div class="training-short-highlight" style="font-size: 11.5px; font-weight: 600; color: #0d9488; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;" title="${escapeHTML(t.shortHighlight)}">
@@ -2196,21 +2328,22 @@ function renderTrainings(certs) {
         </div>
       </div>
     `;
-  }).join('');
+    }).join('');
+  }
 
   // Clean Centered Expand Button (3x2 Initial Grid -> 6 Cards)
   const expandBtn = document.getElementById('certificates-expand-btn');
   if (expandBtn) {
-    if (allCerts.length <= 6) {
+    if (filteredCerts.length <= 6) {
       expandBtn.style.display = 'none';
     } else {
       expandBtn.style.display = 'inline-flex';
       expandBtn.innerHTML = isCertificatesExpanded
         ? '<i class="fa-solid fa-chevron-up"></i> Show Less'
-        : `<i class="fa-solid fa-chevron-down"></i> See All Certifications (${allCerts.length})`;
+        : `<i class="fa-solid fa-chevron-down"></i> See All Certifications (${filteredCerts.length})`;
       expandBtn.onclick = () => {
         isCertificatesExpanded = !isCertificatesExpanded;
-        renderTrainings(allCerts);
+        renderTrainings(masterCerts);
       };
     }
   }
@@ -2229,12 +2362,18 @@ function openTrainingDetailModal(index) {
   const issuer = t.issuer || t.organization || 'Issuing Authority';
   const desc = t.description || t.fullDetails || t.summary || '';
   const distinctionBadgeHtml = renderDistinctionBadge(t.distinctionBadge);
+  const catMeta = getCertCategoryMeta(t.category);
+  const isRecent = isCertificateRecent(t);
 
   title.textContent = t.title;
   media.innerHTML = `
     <div style="padding: 2.25rem; text-align: left; width: 100%; color: #fff;">
       <div style="font-size: 0.85rem; color: #14b8a6; font-weight: 700; margin-bottom: 0.5rem; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
         <span><i class="fa-solid fa-building-columns"></i> ${escapeHTML(issuer)} &bull; ${escapeHTML(t.date || '')}</span>
+        ${isRecent ? '<span class="cert-recent-badge"><i class="fa-regular fa-clock"></i> Recent</span>' : ''}
+        <span style="font-size: 0.72rem; font-weight: 600; color: #e2e8f0; background: rgba(255,255,255,0.1); padding: 0.15rem 0.55rem; border-radius: 9999px;">
+          <i class="fa-solid ${catMeta.icon}"></i> ${escapeHTML(catMeta.label)}${t.eventType ? ` &bull; ${escapeHTML(t.eventType)}` : ''}
+        </span>
         ${distinctionBadgeHtml}
       </div>
       <h3 style="font-size: 1.35rem; margin-bottom: 0.5rem; color: #fff;">${escapeHTML(t.title)}</h3>
@@ -3432,6 +3571,10 @@ function handleAddCertificateSubmit(e) {
   const distinctionBadge = badgeSelect ? badgeSelect.value : 'None';
   const highlightInput = document.getElementById('admin-cert-highlight');
   const shortHighlight = highlightInput ? highlightInput.value.trim() : '';
+  const categorySelect = document.getElementById('admin-cert-category');
+  const category = categorySelect ? categorySelect.value : 'bioinformatics';
+  const eventTypeInput = document.getElementById('admin-cert-event-type');
+  const eventType = eventTypeInput ? eventTypeInput.value.trim() : '';
   const fileInput = document.getElementById('admin-cert-file');
 
   if (!title || !issuer || !date || !desc) {
@@ -3450,11 +3593,19 @@ function handleAddCertificateSubmit(e) {
 
     stagedFileUploads.push({ path, content: base64, name: file.name });
 
+    const parsedDate = parseCertificateDate({ date });
+    const issueDateIso = (parsedDate && !Number.isNaN(parsedDate.getTime()))
+      ? `${parsedDate.getFullYear()}-${String(parsedDate.getMonth() + 1).padStart(2, '0')}-${String(parsedDate.getDate()).padStart(2, '0')}`
+      : new Date().toISOString().slice(0, 10);
+
     const newCert = {
       id: 'cert-' + Date.now(),
       title,
       description: desc,
       date,
+      issueDateIso,
+      category,
+      eventType: eventType || undefined,
       issuer,
       credentialId: credId,
       credentialUrl: credUrl,
@@ -3495,6 +3646,8 @@ function handleFileUploadStaging(e) {
       title: file.name.replace(/\.[^/.]+$/, "").replace(/_/g, " "),
       description: `Uploaded credential document: ${file.name}`,
       date: new Date().getFullYear().toString(),
+      issueDateIso: new Date().toISOString().slice(0, 10),
+      category: 'research',
       issuer: "Verified Credential",
       credentialId: "",
       credentialUrl: "",
@@ -5020,6 +5173,7 @@ document.addEventListener('DOMContentLoaded', () => {
   try { initTheme(); } catch (e) { console.error('initTheme error:', e); }
   try { loadData(); } catch (e) { console.error('loadData error:', e); }
   try { initSoftwareFilters(); } catch (e) { console.error('initSoftwareFilters error:', e); }
+  try { initTrainingFilters(); } catch (e) { console.error('initTrainingFilters error:', e); }
   try { initProjectModals(); } catch (e) { console.error('initProjectModals error:', e); }
   try { initPubSearchAndFilters(); } catch (e) { console.error('initPubSearchAndFilters error:', e); }
   try { initGalleryFilters(); } catch (e) { console.error('initGalleryFilters error:', e); }

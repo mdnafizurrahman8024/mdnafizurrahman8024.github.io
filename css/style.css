@@ -6056,3 +6056,198 @@ header nav a.active i,
     justify-content: flex-start;
   }
 }
+
+/* --------------------------------------------------------------------------
+   Training & Certifications Dual Filter System (Timeframe + Domain)
+   -------------------------------------------------------------------------- */
+.training-filters-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 1.25rem;
+  padding: 0.8rem 0.95rem;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+}
+
+[data-theme="dark"] .training-filters-stack {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.training-filter-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.training-filter-label {
+  min-width: 92px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.training-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.training-filter-btn {
+  padding: 0.34rem 0.72rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-color);
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  font-size: 0.76rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+[data-theme="dark"] .training-filter-btn {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+.training-filter-btn:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.training-filter-btn.active {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.cert-filter-count {
+  font-size: 0.68rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  background: var(--bg-secondary);
+  padding: 0.08rem 0.4rem;
+  border-radius: var(--radius-full);
+}
+
+.training-filter-btn.active .cert-filter-count {
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.cert-recent-badge {
+  font-size: 0.65rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.15rem 0.48rem;
+  border-radius: var(--radius-full);
+  background: var(--primary-light);
+  color: var(--primary-hover);
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+[data-theme="dark"] .cert-recent-badge {
+  background: rgba(20, 184, 166, 0.16);
+  color: #2dd4bf;
+  border-color: rgba(45, 212, 191, 0.3);
+}
+
+.cert-domain-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 0.42rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-color);
+  padding: 0.14rem 0.52rem;
+  border-radius: var(--radius-full);
+  max-width: 100%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+[data-theme="dark"] .cert-domain-pill {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.training-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 2rem 1rem;
+  border: 1px dashed var(--border-color);
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+}
+
+.training-empty-state p {
+  margin-bottom: 0.75rem;
+  font-size: 0.88rem;
+}
+
+.training-reset-btn {
+  padding: 0.42rem 0.9rem;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--primary);
+  background: transparent;
+  color: var(--primary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.training-reset-btn:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .training-filters-stack {
+    padding: 0.72rem;
+    gap: 10px;
+  }
+  .training-filter-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .training-filter-label {
+    min-width: 0;
+  }
+  .training-filter-pills {
+    width: 100%;
+    gap: 5px;
+  }
+  .training-filter-btn {
+    font-size: 0.72rem;
+    padding: 0.32rem 0.62rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .training-filter-btn {
+    transition: none;
+  }
+}
